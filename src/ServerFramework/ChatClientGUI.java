@@ -6,7 +6,10 @@ package ServerFramework;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -16,216 +19,577 @@ import javax.swing.border.EmptyBorder;
  *
  * @author olani
  */
-public class ChatClientGUI extends JFrame implements ChatIF{
-    
+
+/**
+ *
+ * GUI FTP Client
+ *
+ * Features:
+ * - Host and Port
+ * - User ID
+ * - Chat messages
+ * - Login and Logout
+ * - Browse and Save
+ * - File List
+ * - Download
+ * - Quit
+ */
+public class ChatClientGUI extends JFrame implements ChatIF {
 
     private static final long serialVersionUID = 1L;
 
+    // Client connection
     private ChatClient client;
 
-    private final String serverHost;
-    private final int serverPort;
-
-    private JTextArea chatArea;
+    // GUI fields
+    private JTextField hostField;
+    private JTextField portField;
+    private JTextField userField;
     private JTextField messageField;
-    private JLabel selectedFileLabel;
+
+    // Chat display
+    private JTextArea chatArea;
+
+    // FTP components
     private JComboBox<String> fileList;
+    private JLabel selectedFileLabel;
 
-    private JMenuItem openMenuItem;
-    private JMenuItem closeMenuItem;
-
+    // Selected file
     private File selectedFile;
 
+    // Buttons
+    private JButton loginButton;
+    private JButton logoutButton;
+    private JButton sendButton;
+    private JButton browseButton;
+    private JButton saveButton;
+    private JButton fileListButton;
+    private JButton downloadButton;
+    private JButton quitButton;
+
+    /**
+     * Constructor
+     */
     public ChatClientGUI(String host, int port) {
 
-        serverHost = host;
-        serverPort = port;
+        setTitle("COMP 258 - GUI FTP Client");
 
-        setTitle("COMP258 FTP Client");
-        setSize(700, 550);
+        setSize(620, 560);
+
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
         setLocationRelativeTo(null);
 
+        setResizable(true);
+
         buildInterface();
-        buildMenu();
 
-        display("Disconnected. Select Server > Open to connect.");
+        hostField.setText(host);
+        portField.setText(String.valueOf(port));
+
+        updateConnectionButtons(false);
+
+        display("Welcome to COMP 258 FTP Client.");
+        display("Enter server information and click Login.");
     }
 
-    // Creates the Server menu.
-    private void buildMenu() {
-
-        JMenuBar menuBar = new JMenuBar();
-
-        JMenu serverMenu = new JMenu("Server");
-
-        openMenuItem = new JMenuItem("Open");
-        closeMenuItem = new JMenuItem("Close");
-
-        openMenuItem.addActionListener(e -> connectToServer());
-        closeMenuItem.addActionListener(e -> disconnectFromServer());
-
-        serverMenu.add(openMenuItem);
-        serverMenu.add(closeMenuItem);
-
-        menuBar.add(serverMenu);
-
-        setJMenuBar(menuBar);
-
-        closeMenuItem.setEnabled(false);
-    }
-
-    // Connects to the FTP server.
-    private void connectToServer() {
-
-        if (client != null && client.isConnected()) {
-            display("Already connected to the server.");
-            return;
-        }
-
-        try {
-            client = new ChatClient(serverHost, serverPort, this);
-
-            openMenuItem.setEnabled(false);
-            closeMenuItem.setEnabled(true);
-
-            display("Connected to " + serverHost + ":" + serverPort);
-
-            refreshFileList();
-
-        } catch (IOException e) {
-
-            client = null;
-
-            openMenuItem.setEnabled(true);
-            closeMenuItem.setEnabled(false);
-
-            display("Could not connect to server: " + e.getMessage());
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Could not connect to the server.\n" + e.getMessage(),
-                "Connection Error",
-                JOptionPane.ERROR_MESSAGE
-            );
-        }
-    }
-
-    // Disconnects from the FTP server without closing the GUI.
-    private void disconnectFromServer() {
-
-        if (client == null) {
-            display("You are not connected to the server.");
-            return;
-        }
-
-        try {
-            client.closeConnection();
-            client = null;
-
-            openMenuItem.setEnabled(true);
-            closeMenuItem.setEnabled(false);
-
-            display("Disconnected from the server.");
-
-        } catch (IOException e) {
-
-            display("Error disconnecting: " + e.getMessage());
-        }
-    }
-
-    // Creates all the graphical interface components.
+    /**
+     * Builds the instructor-style GUI.
+     */
     private void buildInterface() {
 
-        JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
-        mainPanel.setBorder(new EmptyBorder(10, 10, 10, 10));
+        JPanel mainPanel = new JPanel(
+                new BorderLayout(10, 10)
+        );
 
-        // Chat display.
+        mainPanel.setBorder(
+                new EmptyBorder(15, 15, 15, 15)
+        );
+
+        // ====================================
+        // CONNECTION INFORMATION
+        // ====================================
+
+        JPanel connectionPanel = new JPanel(
+                new GridBagLayout()
+        );
+
+        connectionPanel.setBorder(
+                BorderFactory.createTitledBorder(
+                        "Client Information"
+                )
+        );
+
+        GridBagConstraints gbc = new GridBagConstraints();
+
+        gbc.insets = new Insets(5, 5, 5, 5);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        // Host
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+
+        connectionPanel.add(
+                new JLabel("Host:"), gbc
+        );
+
+        hostField = new JTextField("localhost", 18);
+
+        gbc.gridx = 1;
+        gbc.weightx = 1.0;
+
+        connectionPanel.add(hostField, gbc);
+
+        // Port
+        gbc.gridx = 0;
+        gbc.gridy = 1;
+        gbc.weightx = 0;
+
+        connectionPanel.add(
+                new JLabel("Port:"), gbc
+        );
+
+        portField = new JTextField("5555", 18);
+
+        gbc.gridx = 1;
+        gbc.weightx = 1.0;
+
+        connectionPanel.add(portField, gbc);
+
+        // User ID
+        gbc.gridx = 0;
+        gbc.gridy = 2;
+        gbc.weightx = 0;
+
+        connectionPanel.add(
+                new JLabel("User ID:"), gbc
+        );
+
+        userField = new JTextField(18);
+
+        gbc.gridx = 1;
+        gbc.weightx = 1.0;
+
+        connectionPanel.add(userField, gbc);
+
+        // Message
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        gbc.weightx = 0;
+
+        connectionPanel.add(
+                new JLabel("Message:"), gbc
+        );
+
+        messageField = new JTextField(18);
+
+        gbc.gridx = 1;
+        gbc.weightx = 1.0;
+
+        connectionPanel.add(messageField, gbc);
+
+        // ====================================
+        // BUTTONS
+        // ====================================
+
+        loginButton = new JButton("Login");
+        logoutButton = new JButton("Logout");
+
+        sendButton = new JButton("Send");
+
+        browseButton = new JButton("Browse");
+        saveButton = new JButton("Save");
+
+        fileListButton = new JButton("File List");
+        downloadButton = new JButton("Download");
+
+        quitButton = new JButton("Quit");
+
+        JPanel buttonPanel = new JPanel(
+                new GridLayout(4, 2, 10, 10)
+        );
+
+        buttonPanel.setBorder(
+                BorderFactory.createTitledBorder(
+                        "Commands"
+                )
+        );
+
+        buttonPanel.add(loginButton);
+        buttonPanel.add(logoutButton);
+
+        buttonPanel.add(sendButton);
+        buttonPanel.add(fileListButton);
+
+        buttonPanel.add(browseButton);
+        buttonPanel.add(saveButton);
+
+        buttonPanel.add(downloadButton);
+        buttonPanel.add(quitButton);
+
+        // ====================================
+        // FTP FILE SELECTION
+        // ====================================
+
+        JPanel ftpPanel = new JPanel(
+                new GridLayout(2, 1, 5, 5)
+        );
+
+        ftpPanel.setBorder(
+                BorderFactory.createTitledBorder(
+                        "FTP File Transfer"
+                )
+        );
+
+        selectedFileLabel = new JLabel(
+                "No file selected"
+        );
+
+        JPanel selectedPanel = new JPanel(
+                new FlowLayout(FlowLayout.LEFT)
+        );
+
+        selectedPanel.add(
+                new JLabel("Selected File:")
+        );
+
+        selectedPanel.add(selectedFileLabel);
+
+        fileList = new JComboBox<>();
+
+        JPanel listPanel = new JPanel(
+                new BorderLayout(5, 5)
+        );
+
+        listPanel.add(
+                new JLabel("Server Files:"),
+                BorderLayout.WEST
+        );
+
+        listPanel.add(
+                fileList,
+                BorderLayout.CENTER
+        );
+
+        ftpPanel.add(selectedPanel);
+        ftpPanel.add(listPanel);
+
+        // ====================================
+        // CHAT DISPLAY
+        // ====================================
+
         chatArea = new JTextArea();
+
         chatArea.setEditable(false);
         chatArea.setLineWrap(true);
         chatArea.setWrapStyleWord(true);
 
-        JScrollPane chatScroll = new JScrollPane(chatArea);
+        JScrollPane scrollPane = new JScrollPane(
+                chatArea
+        );
 
-        // Chat message controls.
-        JPanel messagePanel = new JPanel(new BorderLayout(5, 5));
+        scrollPane.setBorder(
+                BorderFactory.createTitledBorder(
+                        "Server Messages"
+                )
+        );
 
-        messageField = new JTextField();
+        // ====================================
+        // CENTER PANEL
+        // ====================================
 
-        JButton sendButton = new JButton("Send");
-        sendButton.addActionListener(e -> sendMessage());
+        JPanel centerPanel = new JPanel(
+                new BorderLayout(10, 10)
+        );
 
-        messageField.addActionListener(e -> sendMessage());
+        JPanel controlsPanel = new JPanel(
+                new BorderLayout(5, 5)
+        );
 
-        messagePanel.add(messageField, BorderLayout.CENTER);
-        messagePanel.add(sendButton, BorderLayout.EAST);
+        controlsPanel.add(
+                buttonPanel,
+                BorderLayout.NORTH
+        );
 
-        JPanel chatPanel = new JPanel(new BorderLayout(5, 5));
-        chatPanel.add(new JLabel("Chat Messages"), BorderLayout.NORTH);
-        chatPanel.add(chatScroll, BorderLayout.CENTER);
-        chatPanel.add(messagePanel, BorderLayout.SOUTH);
+        controlsPanel.add(
+                ftpPanel,
+                BorderLayout.SOUTH
+        );
 
-        // File selection controls.
-        JPanel uploadPanel = new JPanel(new GridLayout(3, 1, 5, 5));
+        centerPanel.add(
+                controlsPanel,
+                BorderLayout.NORTH
+        );
 
-        JButton browseButton = new JButton("Browse");
-        JButton saveButton = new JButton("Save / Upload");
+        centerPanel.add(
+                scrollPane,
+                BorderLayout.CENTER
+        );
 
-        selectedFileLabel = new JLabel("No file selected");
+        // ====================================
+        // MAIN WINDOW
+        // ====================================
 
-        browseButton.addActionListener(e -> browseForFile());
-        saveButton.addActionListener(e -> uploadSelectedFile());
+        mainPanel.add(
+                connectionPanel,
+                BorderLayout.NORTH
+        );
 
-        JPanel browseRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        browseRow.add(browseButton);
-        browseRow.add(selectedFileLabel);
-
-        JPanel uploadRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        uploadRow.add(saveButton);
-
-        uploadPanel.add(new JLabel("Upload a file to the server"));
-        uploadPanel.add(browseRow);
-        uploadPanel.add(uploadRow);
-
-        // Server file list controls.
-        JPanel downloadPanel = new JPanel(new GridLayout(3, 1, 5, 5));
-
-        fileList = new JComboBox<>();
-
-        JButton refreshButton = new JButton("Refresh File List");
-        JButton downloadButton = new JButton("Download");
-
-        refreshButton.addActionListener(e -> refreshFileList());
-        downloadButton.addActionListener(e -> downloadSelectedFile());
-
-        JPanel fileRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        fileRow.add(new JLabel("Available server files:"));
-        fileRow.add(fileList);
-
-        JPanel downloadButtons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        downloadButtons.add(refreshButton);
-        downloadButtons.add(downloadButton);
-
-        downloadPanel.add(new JLabel("Download a file from the server"));
-        downloadPanel.add(fileRow);
-        downloadPanel.add(downloadButtons);
-
-        // FTP controls.
-        JPanel ftpPanel = new JPanel(new GridLayout(2, 1, 5, 5));
-        ftpPanel.add(uploadPanel);
-        ftpPanel.add(downloadPanel);
-
-        mainPanel.add(chatPanel, BorderLayout.CENTER);
-        mainPanel.add(ftpPanel, BorderLayout.SOUTH);
+        mainPanel.add(
+                centerPanel,
+                BorderLayout.CENTER
+        );
 
         setContentPane(mainPanel);
+
+        // ====================================
+        // BUTTON EVENTS
+        // ====================================
+
+        loginButton.addActionListener(
+                e -> connectToServer()
+        );
+
+        logoutButton.addActionListener(
+                e -> disconnectFromServer()
+        );
+
+        sendButton.addActionListener(
+                e -> sendMessage()
+        );
+
+        messageField.addActionListener(
+                e -> sendMessage()
+        );
+
+        browseButton.addActionListener(
+                e -> browseForFile()
+        );
+
+        saveButton.addActionListener(
+                e -> uploadSelectedFile()
+        );
+
+        fileListButton.addActionListener(
+                e -> refreshFileList()
+        );
+
+        downloadButton.addActionListener(
+                e -> downloadSelectedFile()
+        );
+
+        quitButton.addActionListener(
+                e -> quitApplication()
+        );
     }
 
-    // Opens the file chooser.
+    /**
+     * Enables or disables buttons based on connection.
+     */
+    private void updateConnectionButtons(boolean connected) {
+
+        loginButton.setEnabled(!connected);
+
+        logoutButton.setEnabled(connected);
+
+        sendButton.setEnabled(connected);
+
+        saveButton.setEnabled(connected);
+
+        fileListButton.setEnabled(connected);
+
+        downloadButton.setEnabled(connected);
+
+        hostField.setEditable(!connected);
+
+        portField.setEditable(!connected);
+
+        userField.setEditable(!connected);
+    }
+
+    /**
+     * Connects client to server.
+     */
+    private void connectToServer() {
+
+        if (isConnected()) {
+            display("Already connected.");
+            return;
+        }
+
+        String host = hostField.getText().trim();
+
+        String portText = portField.getText().trim();
+
+        String username = userField.getText().trim();
+
+        if (host.isEmpty()) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please enter a server host."
+            );
+
+            return;
+        }
+
+        if (username.isEmpty()) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please enter your User ID."
+            );
+
+            return;
+        }
+
+        int port;
+
+        try {
+
+            port = Integer.parseInt(portText);
+
+            if (port < 1 || port > 65535) {
+                throw new NumberFormatException();
+            }
+
+        } catch (NumberFormatException e) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please enter a valid port number."
+            );
+
+            return;
+        }
+
+        loginButton.setEnabled(false);
+        display("Connecting to server...");
+
+        // Connect in the background so the GUI stays responsive.
+        SwingWorker<ChatClient, Void> worker =
+                new SwingWorker<ChatClient, Void>() {
+
+            @Override
+            protected ChatClient doInBackground()
+                    throws Exception {
+
+                return new ChatClient(
+                        host,
+                        port,
+                        ChatClientGUI.this
+                );
+            }
+
+            @Override
+            protected void done() {
+
+                try {
+
+                    client = get();
+
+                    updateConnectionButtons(true);
+
+                    display(
+                            "Logged in as: " + username
+                    );
+
+                    display(
+                            "Connected to "
+                            + host + ":" + port
+                    );
+
+                    refreshFileList();
+
+                } catch (Exception e) {
+
+                    client = null;
+
+                    updateConnectionButtons(false);
+
+                    display(
+                            "Connection failed: "
+                            + e.getMessage()
+                    );
+
+                    JOptionPane.showMessageDialog(
+                            ChatClientGUI.this,
+                            "Could not connect to server.\n"
+                            + e.getMessage(),
+                            "Connection Error",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                }
+            }
+        };
+
+        worker.execute();
+    }
+
+    /**
+     * Disconnects from server.
+     */
+    private void disconnectFromServer() {
+
+        if (!isConnected()) {
+
+            display("Not connected.");
+            return;
+        }
+
+        try {
+
+            client.closeConnection();
+
+            client = null;
+
+            fileList.removeAllItems();
+
+            updateConnectionButtons(false);
+
+            display("Logged out successfully.");
+
+        } catch (IOException e) {
+
+            display(
+                    "Logout error: " + e.getMessage()
+            );
+        }
+    }
+
+    /**
+     * Sends chat message.
+     */
+    private void sendMessage() {
+
+        if (!isConnected()) {
+
+            display("Please login first.");
+            return;
+        }
+
+        String message = messageField
+                .getText().trim();
+
+        if (message.isEmpty()) {
+            return;
+        }
+
+        client.handleMessageFromClientUI(message);
+
+        messageField.setText("");
+    }
+
+    /**
+     * Opens JFileChooser.
+     */
     private void browseForFile() {
 
         JFileChooser chooser = new JFileChooser();
+
+        chooser.setDialogTitle(
+                "Select File to Upload"
+        );
 
         int result = chooser.showOpenDialog(this);
 
@@ -233,114 +597,195 @@ public class ChatClientGUI extends JFrame implements ChatIF{
 
             selectedFile = chooser.getSelectedFile();
 
-            selectedFileLabel.setText(selectedFile.getName());
+            selectedFileLabel.setText(
+                    selectedFile.getName()
+            );
 
-            display("Selected file: " + selectedFile.getName());
+            display(
+                    "Selected file: "
+                    + selectedFile.getName()
+            );
         }
     }
 
-    // Uploads the selected file.
+    /**
+     * Uploads selected file.
+     */
     private void uploadSelectedFile() {
 
         if (!isConnected()) {
-            display("Not connected. Select Server > Open first.");
+
+            display("Please login first.");
             return;
         }
 
         if (selectedFile == null) {
+
             JOptionPane.showMessageDialog(
-                this,
-                "Please browse and select a file first."
+                    this,
+                    "Please select a file using Browse."
             );
+
             return;
         }
 
-        client.uploadFile(selectedFile);
+        File fileToUpload = selectedFile;
+
+        saveButton.setEnabled(false);
+
+        // Read and upload without freezing the GUI.
+        SwingWorker<Void, Void> worker =
+                new SwingWorker<Void, Void>() {
+
+            @Override
+            protected Void doInBackground() {
+
+                client.uploadFile(fileToUpload);
+
+                return null;
+            }
+
+            @Override
+            protected void done() {
+
+                saveButton.setEnabled(isConnected());
+            }
+        };
+
+        worker.execute();
     }
 
-    // Requests the server's file list.
+    /**
+     * Requests file list from server.
+     */
     private void refreshFileList() {
 
         if (!isConnected()) {
-            display("Not connected. Select Server > Open first.");
+
+            display("Please login first.");
             return;
         }
 
         client.requestFileList();
     }
 
-    // Downloads the selected server file.
+    /**
+     * Downloads selected file.
+     */
     private void downloadSelectedFile() {
 
         if (!isConnected()) {
-            display("Not connected. Select Server > Open first.");
+
+            display("Please login first.");
             return;
         }
 
-        String filename = (String) fileList.getSelectedItem();
+        String filename =
+                (String) fileList.getSelectedItem();
 
         if (filename == null) {
+
             JOptionPane.showMessageDialog(
-                this,
-                "Please select a file from the server list."
+                    this,
+                    "Please select a file to download."
             );
+
             return;
         }
 
         client.downloadFile(filename);
     }
 
-    // Sends a normal chat message.
-    private void sendMessage() {
-
-        if (!isConnected()) {
-            display("Not connected. Select Server > Open first.");
-            return;
-        }
-
-        String message = messageField.getText().trim();
-
-        if (!message.isEmpty()) {
-            client.handleMessageFromClientUI(message);
-            messageField.setText("");
-        }
-    }
-
-    // Checks whether the client is connected.
-    private boolean isConnected() {
-        return client != null && client.isConnected();
-    }
-
-    // Updates the file list after receiving a server response.
+    /**
+     * Updates the JComboBox.
+     *
+     * Called by ChatClient after receiving
+     * #ftpListResponse.
+     */
     public void updateFileList(ArrayList<String> files) {
 
         SwingUtilities.invokeLater(() -> {
 
             fileList.removeAllItems();
 
-            for (String filename : files) {
-                fileList.addItem(filename);
+            if (files != null) {
+
+                for (String filename : files) {
+
+                    fileList.addItem(filename);
+                }
             }
 
-            if (files.isEmpty()) {
-                display("The server currently has no uploaded files.");
+            if (fileList.getItemCount() == 0) {
+
+                display(
+                        "No files available on server."
+                );
+
             } else {
-                display("Server file list updated.");
+
+                display(
+                        "Server file list updated."
+                );
             }
         });
     }
 
-    // Displays messages safely on the Swing event thread.
+    /**
+     * Checks connection status.
+     */
+    private boolean isConnected() {
+
+        return client != null && client.isConnected();
+    }
+
+    /**
+     * Displays server messages.
+     */
     @Override
     public void display(String message) {
 
         SwingUtilities.invokeLater(() -> {
-            chatArea.append(message + "\n");
-            chatArea.setCaretPosition(chatArea.getDocument().getLength());
+
+            if (chatArea != null) {
+
+                chatArea.append(message + "\n");
+
+                chatArea.setCaretPosition(
+                        chatArea.getDocument().getLength()
+                );
+            }
         });
     }
 
-    // Launches the graphical client.
+    /**
+     * Quits the program.
+     */
+    private void quitApplication() {
+
+        if (isConnected()) {
+
+            try {
+
+                client.closeConnection();
+
+            } catch (IOException e) {
+
+                display(
+                        "Error closing connection: "
+                        + e.getMessage()
+                );
+            }
+        }
+
+        dispose();
+
+        System.exit(0);
+    }
+
+    /**
+     * Main method.
+     */
     public static void main(String[] args) {
 
         String host = "localhost";
@@ -351,10 +796,16 @@ public class ChatClientGUI extends JFrame implements ChatIF{
         }
 
         if (args.length > 1) {
+
             try {
+
                 port = Integer.parseInt(args[1]);
+
             } catch (NumberFormatException e) {
-                System.out.println("Invalid port. Using 5555.");
+
+                System.out.println(
+                        "Invalid port. Using 5555."
+                );
             }
         }
 
@@ -362,8 +813,12 @@ public class ChatClientGUI extends JFrame implements ChatIF{
         final int serverPort = port;
 
         SwingUtilities.invokeLater(() -> {
+
             ChatClientGUI gui =
-                new ChatClientGUI(serverHost, serverPort);
+                    new ChatClientGUI(
+                            serverHost,
+                            serverPort
+                    );
 
             gui.setVisible(true);
         });

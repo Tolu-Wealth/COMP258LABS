@@ -9,66 +9,73 @@ import java.io.Serializable;
  * @author olani
  */
 public class Envelope implements Serializable {
- 
+
 /**
- * Envelope is used to package information sent
- * between the FTP client and server.
+ * Envelope packages information sent between
+ * the FTP client and server.
  *
- * It contains a command, an argument and additional data.
+ * Contains:
+ * - Command
+ * - Filename or argument
+ * - File data or other information
  */
     private static final long serialVersionUID = 1L;
 
+    // FTP command
     private String command;
+
+    // Filename or first argument
     private String args1;
+
+    // File bytes, filenames, or message data
     private Object args2;
 
     /**
-     * Constructor.
+     * Default constructor.
      */
     public Envelope() {
     }
 
     /**
-     * Sets the command.
+     * Sets the FTP command.
      */
     public void setCommand(String command) {
         this.command = command;
     }
 
     /**
-     * Gets the command.
+     * Returns the FTP command.
      */
     public String getCommand() {
+        
         return command;
     }
 
     /**
-     * Sets the first argument, usually the filename.
+     * Sets the filename or first argument.
      */
     public void setArgs1(String args1) {
         this.args1 = args1;
     }
 
     /**
-     * Gets the first argument.
+     * Returns the filename or first argument.
      */
     public String getArgs1() {
         return args1;
     }
 
     /**
-     * Sets the second argument or data.
+     * Sets the file data or additional information.
      */
     public void setArgs2(Object args2) {
         this.args2 = args2;
     }
 
     /**
-     * Gets the second argument or data.
+     * Returns the file data or additional information.
      */
     public Object getArgs2() {
         return args2;
     }
 }
-  
-

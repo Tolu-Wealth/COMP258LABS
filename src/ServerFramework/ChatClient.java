@@ -1,79 +1,116 @@
 package ServerFramework;
 
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import javax.swing.SwingUtilities;
 
 /**
- * This class overrides some of the methods defined in the abstract
- * superclass in order to give more functionality to the client.
+ *
+ * ChatClient handles communication between the
+ * GUI FTP client and the server.
+ *
+ * Features:
+ * 1. Chat messages
+ * 2. File uploads
+ * 3. Server file listing
+ * 4. File downloads
+ * 5. Connection management
+ *
+ * FTP Commands:
+ * #ftpUpload
+ * #ftplist
+ * #ftpget
  */
 public class ChatClient extends AbstractClient {
-    
-    private ChatIF clientUI;
 
+    // Reference to the client interface
+    private final ChatIF clientUI;
+
+    /**
+     * Constructor.
+     */
     public ChatClient(String host, int port, ChatIF clientUI)
             throws IOException {
 
         super(host, port);
+
         this.clientUI = clientUI;
+
         openConnection();
     }
 
-    // Receives messages and file responses from the server.
+    /**
+     * Displays a message through the client interface.
+     */
+    private void displayMessage(String message) {
+
+        SwingUtilities.invokeLater(() -> {
+            clientUI.display(message);
+        });
+    }
+
+    /**
+     * Handles messages received from the server.
+     */
     @Override
     public void handleMessageFromServer(Object msg) {
 
+        // Check whether the received object is an Envelope
         if (msg instanceof Envelope) {
 
             Envelope envelope = (Envelope) msg;
+
             String command = envelope.getCommand();
 
-            if ("#ftpListResponse".equals(command)) {
+            if (command == null) {
+                displayMessage("Invalid server response.");
+                return;
+            }
 
-                Object data = envelope.getArgs2();
+            switch (command) {
 
-                if (data instanceof ArrayList<?>) {
-                    ArrayList<String> files = new ArrayList<>();
+                case "#ftpListResponse":
 
-                    for (Object item : (ArrayList<?>) data) {
-                        if (item instanceof String) {
-                            files.add((String) item);
-                        }
-                    }
+                    handleFileList(envelope);
+                    break;
 
-                    if (clientUI instanceof ChatClientGUI) {
-                        ((ChatClientGUI) clientUI).updateFileList(files);
-                    }
+                case "#ftpDownloadResponse":
 
-                    clientUI.display("Server file list received.");
-                }
+                    saveDownloadedFile(
+                            envelope.getArgs1(),
+                            envelope.getArgs2()
+                    );
+                    break;
 
-            } else if ("#ftpDownloadResponse".equals(command)) {
+                case "#ftpMessage":
 
-                saveDownloadedFile(
-                    envelope.getArgs1(),
-                    envelope.getArgs2()
-                );
+                    displayMessage(
+                            String.valueOf(envelope.getArgs2())
+                    );
+                    break;
 
-            } else if ("#ftpMessage".equals(command)) {
+                default:
 
-                clientUI.display(String.valueOf(envelope.getArgs2()));
-
-            } else {
-                clientUI.display("Received an unknown server response.");
+                    displayMessage(
+                            "Unknown server response: " + command
+                    );
+                    break;
             }
 
         } else {
-            clientUI.display(String.valueOf(msg));
+
+            // Handle ordinary chat messages
+            displayMessage(String.valueOf(msg));
         }
     }
 
-    // Handles ordinary chat messages and console commands.
+    /**
+     * Handles messages entered by the user.
+     */
     public void handleMessageFromClientUI(String message) {
 
         if (message == null || message.trim().isEmpty()) {
@@ -83,144 +120,355 @@ public class ChatClient extends AbstractClient {
         message = message.trim();
 
         try {
+
             if (message.equalsIgnoreCase("#quit")) {
+
                 quit();
+
             } else if (message.equalsIgnoreCase("#logoff")) {
+
                 closeConnection();
+
+            } else if (message.equalsIgnoreCase("#ftplist")) {
+
+                requestFileList();
+
+            } else if (message.startsWith("#ftpget ")) {
+
+                String filename = message.substring(8).trim();
+
+                downloadFile(filename);
+
             } else if (message.startsWith("#")) {
-                clientUI.display("Unknown command: " + message);
+
+                displayMessage(
+                        "Unknown command: " + message
+                );
+
             } else {
+
+                // Send an ordinary chat message
                 sendToServer(message);
             }
 
         } catch (IOException e) {
-            clientUI.display("Unable to send message: " + e.getMessage());
+
+            displayMessage(
+                    "Unable to send message: " + e.getMessage()
+            );
         }
     }
 
-    // Uploads a selected file to the server.
+    /**
+     * FTP UPLOAD
+     *
+     * Converts a file into bytes and sends
+     * it to the server using an Envelope.
+     *
+     * Command: #ftpUpload
+     * Arg1: filename
+     * Arg2: byte[]
+     */
+    @Override
     public void uploadFile(File file) {
 
         if (file == null || !file.isFile()) {
-            clientUI.display("Please select a valid file.");
+
+            displayMessage(
+                    "Please select a valid file."
+            );
+            return;
+        }
+
+        if (!isConnected()) {
+
+            displayMessage(
+                    "Please connect to the server first."
+            );
             return;
         }
 
         try {
-            byte[] fileData = Files.readAllBytes(file.toPath());
 
+            // Convert file contents into bytes
+            byte[] fileData = Files.readAllBytes(
+                    file.toPath()
+            );
+
+            // Create FTP Envelope
             Envelope envelope = new Envelope();
+
             envelope.setCommand("#ftpUpload");
+
             envelope.setArgs1(file.getName());
+
             envelope.setArgs2(fileData);
 
+            // Send file to server
             sendToServer(envelope);
 
-            clientUI.display("Uploading: " + file.getName());
+            displayMessage(
+                    "Uploading file: " + file.getName()
+            );
 
         } catch (IOException e) {
-            clientUI.display("Upload error: " + e.getMessage());
+
+            displayMessage(
+                    "Upload error: " + e.getMessage()
+            );
         }
     }
 
-    // Requests the list of files stored on the server.
+    /**
+     * FTP FILE LIST
+     *
+     * Requests the names of uploaded files.
+     *
+     * Command: #ftplist
+     */
+    @Override
     public void requestFileList() {
 
+        if (!isConnected()) {
+
+            displayMessage(
+                    "Please connect to the server first."
+            );
+            return;
+        }
+
         try {
+
             Envelope envelope = new Envelope();
+
             envelope.setCommand("#ftplist");
 
             sendToServer(envelope);
 
+            displayMessage(
+                    "Requesting server file list..."
+            );
+
         } catch (IOException e) {
-            clientUI.display("Could not request file list: " + e.getMessage());
+
+            displayMessage(
+                    "File list error: " + e.getMessage()
+            );
         }
     }
 
-    // Requests a file from the server.
+    /**
+     * Handles the file list returned by the server.
+     */
+    private void handleFileList(Envelope envelope) {
+
+        Object data = envelope.getArgs2();
+
+        if (!(data instanceof ArrayList<?>)) {
+
+            displayMessage(
+                    "Invalid file list received from server."
+            );
+            return;
+        }
+
+        ArrayList<String> files = new ArrayList<>();
+
+        for (Object item : (ArrayList<?>) data) {
+
+            if (item instanceof String) {
+
+                files.add((String) item);
+            }
+        }
+
+        // Update the GUI combo box
+        if (clientUI instanceof ChatClientGUI) {
+
+            SwingUtilities.invokeLater(() -> {
+
+                ((ChatClientGUI) clientUI)
+                        .updateFileList(files);
+            });
+        }
+
+        displayMessage(
+                "File list received. "
+                + files.size()
+                + " file(s) available."
+        );
+    }
+
+    /**
+     * FTP DOWNLOAD
+     *
+     * Requests a file from the server.
+     *
+     * Command: #ftpget
+     * Arg1: filename
+     */
     public void downloadFile(String filename) {
 
-        if (filename == null || filename.trim().isEmpty()) {
-            clientUI.display("Please select a file to download.");
+        if (!isConnected()) {
+
+            displayMessage(
+                    "Please connect to the server first."
+            );
+            return;
+        }
+
+        if (filename == null
+                || filename.trim().isEmpty()) {
+
+            displayMessage(
+                    "Please select a file to download."
+            );
             return;
         }
 
         try {
+
             Envelope envelope = new Envelope();
+
             envelope.setCommand("#ftpget");
+
             envelope.setArgs1(filename);
 
             sendToServer(envelope);
 
-            clientUI.display("Requesting download: " + filename);
+            displayMessage(
+                    "Downloading: " + filename
+            );
 
         } catch (IOException e) {
-            clientUI.display("Download request error: " + e.getMessage());
+
+            displayMessage(
+                    "Download error: " + e.getMessage()
+            );
         }
     }
 
-    // Saves a downloaded file in the client's downloads folder.
-    private void saveDownloadedFile(String filename, Object data) {
+    /**
+     * Compatible with the FTP method in AbstractClient.
+     */
+    @Override
+    public void requestFileDownload(String filename) {
 
-        if (filename == null || !(data instanceof byte[])) {
-            clientUI.display("Invalid file received from server.");
+        downloadFile(filename);
+    }
+
+    /**
+     * Saves downloaded files in the downloads folder.
+     */
+    private void saveDownloadedFile(
+            String filename, Object data) {
+
+        if (filename == null
+                || filename.isEmpty()
+                || !(data instanceof byte[])) {
+
+            displayMessage(
+                    "Invalid downloaded file."
+            );
             return;
         }
 
-        // Prevent filenames from containing directory paths.
-        if (filename.contains("/") || filename.contains("\\")) {
-            clientUI.display("Invalid filename received.");
+        // Prevent unsafe filenames
+        if (filename.equals(".")
+                || filename.equals("..")
+                || filename.contains("/")
+                || filename.contains("\\")
+                || filename.contains(":")) {
+
+            displayMessage(
+                    "Invalid filename received."
+            );
             return;
         }
 
         try {
+
+            // Create downloads folder
             Path folder = Paths.get("downloads");
+
             Files.createDirectories(folder);
 
+            // Set destination path
             Path destination = folder.resolve(filename);
 
-            Files.write(destination, (byte[]) data);
-
-            clientUI.display(
-                "Download successful: " +
-                destination.toAbsolutePath()
+            // Save bytes as a file
+            Files.write(
+                    destination,
+                    (byte[]) data
             );
 
-        }  catch (Exception e) {
-    e.printStackTrace();
+            displayMessage(
+                    "Download successful: "
+                    + destination.toAbsolutePath()
+            );
 
-    clientUI.display(
-        "Download save error: " +
-        e.getClass().getSimpleName() +
-        " - " + e.getMessage()
-    );
-}
+        } catch (IOException e) {
+
+            displayMessage(
+                    "Error saving downloaded file: "
+                    + e.getMessage()
+            );
+        }
     }
 
-    // Closes the client connection and exits.
+    /**
+     * Closes the connection and exits the application.
+     */
     public void quit() {
 
         try {
-            closeConnection();
+
+            if (isConnected()) {
+                closeConnection();
+            }
+
         } catch (IOException e) {
-            clientUI.display("Error closing connection: " + e.getMessage());
+
+            displayMessage(
+                    "Error closing connection: "
+                    + e.getMessage()
+            );
         }
 
         System.exit(0);
     }
 
-    @Override
-    protected void connectionException(Exception exception) {
-        clientUI.display("Connection error: " + exception.getMessage());
-    }
-
-    @Override
-    protected void connectionClosed() {
-        clientUI.display("Connection closed.");
-    }
-
+    /**
+     * Called when a connection is established.
+     */
     @Override
     protected void connectionEstablished() {
-        clientUI.display("Connected to the FTP server.");
+
+        displayMessage(
+                "Connected to the FTP server."
+        );
+    }
+
+    /**
+     * Called when the connection closes.
+     */
+    @Override
+    protected void connectionClosed() {
+
+        displayMessage(
+                "Connection closed."
+        );
+    }
+
+    /**
+     * Called when a connection error occurs.
+     */
+    @Override
+    protected void connectionException(Exception exception) {
+
+        displayMessage(
+                "Connection error: "
+                + exception.getMessage()
+        );
     }
 }
